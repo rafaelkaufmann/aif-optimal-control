@@ -1,0 +1,23 @@
+# Python environments & caches
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Test, lint, and plotting caches
+.pytest_cache/
+.ruff_cache/
+.mplcache/
+
+# Generated figures and benchmark artifacts
+outputs/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
