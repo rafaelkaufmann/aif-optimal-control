@@ -1,7 +1,7 @@
 """
 Paper 2, Figure 3 & Table 2: Unified `pymdp` T-Maze + Noisy TV Benchmark Suite Across Regimes 1–5.
 
-Evaluates stock `pymdp` (`inferactively-pymdp` JAX backend) controllers and
+Evaluates `pymdp` (`inferactively-pymdp` JAX backend) controllers and
 VOI-aligned `pymdp` surrogates (Table 1 of `aif-epistemic-note.tex`) head-to-head
 against Exact Closed-Loop Bellman / Bayes-Adaptive Dynamic Programming on the
 identical factored `(A, B, C, D, E[, pA])` POMDP tensors.
@@ -545,7 +545,7 @@ def run_regime_2(B_budget: int = 20, n_mc: int = 4000, seed: int = 42):
 
     dp_exact_expected_return = float(V_dp[1, 0])
 
-    # 2. Genuine 1-step `pymdp` model at step tau given current best harvestable arm r_best
+    # 2. 1-step `pymdp` model at step tau given current best harvestable arm r_best
     B0 = np.zeros((3, 3, 3), dtype=np.float32)
     for a in range(3):
         B0[a, :, a] = 1.0
@@ -855,8 +855,8 @@ def run_regime_3(K_episodes: int = 20, n_mc: int = 400, prior_conc: float = 1.0,
     u_draws = rng.random(size=(n_mc, K_episodes))
     tv_draws = rng.integers(0, n_tv, size=(n_mc, K_episodes, 2))
 
-    # Fast vectorized/JIT policy evaluation for `pymdp` modes while running genuine
-    # `Agent.infer_states` + `Agent.infer_parameters(lr_pA=1.0)` online!
+    # Vectorized/JIT policy evaluation for `pymdp` modes alongside
+    # `Agent.infer_states` + `Agent.infer_parameters(lr_pA=1.0)` checks!
     A_scoped_0, pA_scoped_0 = make_initial_pA(unscoped_tv=False)
     A_unsc_0, pA_unsc_0 = make_initial_pA(unscoped_tv=True)
 

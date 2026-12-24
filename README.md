@@ -5,7 +5,7 @@ Self-contained, reproducible `pymdp` POMDP benchmark code for two companion pape
 1. **Paper 1:** *Active Inference is Optimal Control* ([SSRN 7504418](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7504418))
 2. **Paper 2:** *When Does Optimal Control Look Like Information Gain? A Bridge Between Active Inference and Decision Theory* ([SSRN 7693121](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7693121))
 
-Every experiment executes live against the stock [`inferactively-pymdp`](https://github.com/infer-actively/pymdp) JAX backend and exact closed-loop / Bayes-adaptive dynamic programming on shared factored `(A, B, C, D[, pA])` POMDP tensors, with automated assertions verifying controller identities and stock `pymdp.agent.Agent` parity.
+All experiments use the [`inferactively-pymdp`](https://github.com/infer-actively/pymdp) JAX backend alongside exact closed-loop and Bayes-adaptive dynamic programming on shared factored `(A, B, C, D[, pA])` POMDP tensors, with automated tests checking controller identities and `pymdp.agent.Agent` agreement.
 
 ---
 
@@ -28,7 +28,7 @@ uv run reproduce-all --paper 1 --output-dir outputs/paper1
 uv run reproduce-all --paper 2 --output-dir outputs/paper2
 ```
 
-Run the automated verification suite (asserting DP vs. Policy Tree agreement, stock `pymdp.agent.Agent` parity, and every published table entry):
+Run the test suite (checking DP vs. policy-tree agreement, `pymdp.agent.Agent` parity, and every published table entry):
 
 ```bash
 uv sync --extra dev
@@ -55,27 +55,41 @@ uv run python -m aif_optimal_control.paper2.regimes_tmaze_simulations --output-d
 
 ### Paper 1, Figure 5 — Diagnostic POMDP Benchmarks & Preference-Precision Sweep
 
-Head-to-head comparison of six controllers—Closed-Loop KL Control (Belief DP), Canonical Min-EFE (Policy Tree), Open-Loop KL Control (OLFC), Vanilla stock `pymdp` ($G_1$), Open-Loop State EFE ($G_2$), and Sophisticated Inference ($G_{\mathrm{SI}}$)—across four diagnostic tasks (A: Canonical T-Maze, B: T-Maze + 16-State Noisy TV, C1: Known Dark Pantry with irrelevant noise $H = \ln 2$, C2: Uncertain Dark Room with Light Switch where noise is operationally consequential), together with the preference-precision sweep $C \mapsto \kappa C$.
-
 ![Paper 1, Figure 5: Diagnostic POMDP benchmarks and kappa-precision sweep](figures/pomdp_simulations.png)
+
+Compares six controllers on identical factored `(A, B, C, D)` tensors and movement cost $c_{\mathrm{move}} = 0.10$ nats: Closed-Loop KL Control (Belief DP), Canonical Min-EFE (Policy Tree), Open-Loop KL Control (OLFC), Vanilla `pymdp` ($G_1$), Open-Loop State EFE ($G_2$), and Sophisticated Inference ($G_{\mathrm{SI}}$).
+
+- **(A) Canonical T-Maze ($H = 0$):** Two-step hidden-context maze with deterministic observations throughout. Closed-Loop KL (DP), Canonical Tree, $G_1$, and $G_{\mathrm{SI}}$ inspect the cue and reach the baited arm ($100\%$, $+1.30$ nats), while open-loop KL and open-loop $G_2$ never inspect the cue ($50\%$, $-0.10$ nats).
+- **(B) T-Maze + 16-State Noisy TV ($H = 0$, $H(Z) = \ln 16$):** Adds a task-irrelevant 16-state stochastic distractor while keeping observation likelihoods deterministic everywhere. Closed-Loop KL (DP) and Canonical Tree ignore the distractor and solve the maze ($100\%$, $+1.30$ nats), whereas unweighted Shannon information gain diverts both $G_1$ and $G_{\mathrm{SI}}$ to the Noisy TV at unit precision ($0\%$, $-1.60$ nats).
+- **(C1) Known Dark Pantry ($H = \ln 2$):** Single-step choice between a dark pantry with known food ($+0.50$ nats, binary sensor noise $H = \ln 2$) and an empty bright room ($0$ nats, $H = 0$). Closed-Loop KL (DP), Canonical Tree, and Open-Loop KL enter the pantry ($100\%$, $+0.40$ nats), whereas explicit ambiguity penalization under $G_2$, $G_{\mathrm{SI}}$, and exact pushforward $G_1^{\mathrm{push}}$ keeps the agent in the bright room at unit precision ($0\%$, $-0.10$ nats).
+- **(C2) Dark Room + Light Switch ($H: \ln 2 \to 0$):** Two-step hidden-food maze whose visual channel is uninformative in the dark ($H = \ln 2$) unless the agent first flips a light switch ($H = 0$). Closed-Loop KL (DP) and Canonical Tree flip the switch via Bayes' rule without an explicit ambiguity penalty ($100\%$, $+1.30$ nats), matching $G_1$, $G_2$, and $G_{\mathrm{SI}}$, while Open-Loop KL remains at $50\%$.
+- **(D) Task B preference-precision sweep ($C \mapsto \kappa C$):** Closed-Loop KL (DP) stays at $100\%$ for all $\kappa$. Open-loop $G_1$ never visits the cue at any $\kappa$ (capping at $50\%$ once guessing on step 2 beats watching the TV twice). Sophisticated Inference ($G_{\mathrm{SI}}$) transitions to $100\%$ above $\kappa_B^* = \ln(16)/1.5 \approx 1.85$, where scaled preferences dominate the $O(1)$ node-level Shannon term and converge to closed-loop DP.
+- **(E) Task C1 preference-precision sweep ($C \mapsto \kappa C$):** Closed-Loop KL (DP) acquires food for all $\kappa$, while $G_1^{\mathrm{push}} = G_2 = G_{\mathrm{SI}}$ transitions to $100\%$ above $\kappa_{C1}^* = \ln(2)/0.5 \approx 1.39$, where scaled pragmatic value outweighs the $\ln 2$ ambiguity penalty.
 
 ### Paper 2, Figure 3 — Unified T-Maze & Noisy TV Benchmarks Across Regimes 1–5
 
-Comparison of Exact Closed-Loop / Bayes-Adaptive Bellman DP against stock `pymdp` controllers (Pragmatic, Unscoped EFE 1, Fixed Scoped, and parameter-free VOI-aligned Scoped surrogates) across all five truncated-horizon regimes: (B) open-loop lookahead ($T=2$), (C) finite actuation budget ($B=20$), (D) multi-episode Dirichlet parameter learning (`learn_A=True`, $K \in \{1,\dots,40\}$), (E) mortal geometric stopping horizon ($T \sim \mathrm{Geom}(h)$), and (F) unknown downstream task potential ($V \sim \mathcal{P}_V$).
-
 ![Paper 2, Figure 3: Unified T-Maze and Noisy TV benchmarks across Regimes 1-5](figures/regimes_tmaze_benchmarks.png)
+
+Evaluates Exact Closed-Loop / Bayes-Adaptive Bellman DP against `pymdp` controllers—Pragmatic ($\alpha = 0$), Unscoped EFE 1, Fixed Scoped ($\alpha = 1$), and parameter-free VOI-aligned Scoped surrogates—across the five truncated-horizon regimes of Paper 2.
+
+- **(A) T-Maze & Noisy TV:** Shared base environment across Regimes 1–5: Start, Left/Right Arms, informative Cue, and a 16-state task-irrelevant Noisy TV alcove.
+- **(B) Open-Loop Lookahead ($T = 2$):** Expected return as a function of epistemic weight $\alpha$ under receding-horizon execution. Pragmatic open-loop planning ($\alpha = 0$) scores $-0.10$ nats; unscoped EFE diverts to the Noisy TV ($-1.60$ nats); scoping information gain to control-relevant modalities recovers Exact DP ($+1.30$ nats) for all $\alpha > c_{\mathrm{move}}/\ln 2 \approx 0.144$, including unit weight $\alpha = 1$.
+- **(C) Finite Budget ($B = 20$):** Cumulative return versus fraction of step budget spent in a multi-arm explore-and-harvest corridor. Pragmatic ($\alpha = 0$) never explores ($2.00$ nats), unscoped EFE stays on the Noisy TV ($0.00$ nats), and fixed-weight scoped EFE ($\alpha = 1$) explores all 20 steps with zero harvests ($0.00$ nats). Remaining-budget weighting $(1 - f)$ achieves $14.05$ nats ($87.7\%$ of Exact Budget DP at $16.02$ nats), trailing DP only when a top-tier arm is discovered early and value-blind Shannon entropy keeps inspecting.
+- **(D) Multi-Episode Learning ($K \in \{1,\dots,40\}$):** Mean return per episode under Dirichlet `pA` parameter learning (`learn_A=True`, `lr_pA=1.0`). Under uniform priors, fixed-weight scoped EFE ($\alpha = 1$) never explores ($+0.25$ nats/ep). Weighting parameter novelty by remaining episodes $(K - k)$ unlocks exploration ($+0.32$ nats/ep) and respects the $K = 1$ boundary across priors, but trails Exact Bayes-Adaptive DP ($+0.46$ nats/ep at $K = 40$, approaching the $+0.57$ nats/ep full-information ceiling) because visit-count novelty ignores empirical payoff deficits.
+- **(E) Mortal Horizon ($T \sim \mathrm{Geom}(h)$, $T_{\max} = 5$):** Expected return across per-step stopping hazard $h$. Fixed-deadline DP defers cue inspection too late ($+0.38$ nats at $h = 0.25$); unweighted scoped EFE still detours to the cue under high hazard ($+0.10$ nats at $h = 0.85$). Survival-weighted VOI Scoped tracks Exact Hazard DP ($+0.79$ nats at $h = 0.25$; $+0.17$ nats at $h = 0.85$), switching to immediate prior-best arm commitment near the optimal hazard crossover.
+- **(F) Unknown Task ($V \sim \mathcal{P}_V$, $M = 4$):** Expected return after a single pre-play sensing step before a random downstream task potential is revealed. Subspace-scoped VOI chooses the full cue and matches Exact $\mathcal{P}_V$-Averaged DP ($+1.14$ nats), outperforming Single-Task DP ($+0.88$ nats, coarse cue), Pragmatic ($+0.71$ nats, stay), and Unscoped EFE ($+0.61$ nats, Noisy TV).
 
 ---
 
-## Built-in Verification Invariants
+## Verification Invariants
 
-Running `uv run pytest -v` (or executing the benchmark modules directly) asserts:
+Running `uv run pytest -v` checks:
 
-- **Exact closed-loop equivalence:** Belief-space Bellman DP agrees with direct minimization over closed-loop policy trees $\Pi_{\mathrm{tree}}$ to $< 10^{-12}$ across Tasks A, B, C1, and C2.
-- **Authentic `pymdp` parity:** Batched JAX `pymdp.control` evaluators agree with stock `pymdp.agent.Agent.infer_states`, `Agent.infer_policies`, and `Agent.infer_parameters(..., lr_pA=1.0)` to $< 10^{-5}$.
-- **Zero-ambiguity & pushforward identities:** Tasks A and B satisfy $H[P(o\mid\eta)] \equiv 0$ identically across every state and modality; Task C1 satisfies exact equality $G_1^{\mathrm{push}} = G_2 = G_{\mathrm{SI}}$ ($< 10^{-5}$).
+- **Closed-loop equivalence:** Belief-space Bellman DP matches direct minimization over closed-loop policy trees $\Pi_{\mathrm{tree}}$ to $< 10^{-12}$ across Tasks A, B, C1, and C2.
+- **`pymdp` agent agreement:** Batched JAX `pymdp.control` evaluators match `pymdp.agent.Agent.infer_states`, `Agent.infer_policies`, and `Agent.infer_parameters(..., lr_pA=1.0)` to $< 10^{-5}$.
+- **Zero-ambiguity & pushforward identities:** Tasks A and B satisfy $H[P(o\mid\eta)] \equiv 0$ across every state and modality; Task C1 satisfies $G_1^{\mathrm{push}} = G_2 = G_{\mathrm{SI}}$ to $< 10^{-5}$.
 - **Analytical precision thresholds:** Sophisticated Inference transitions at $\kappa_B^* = \ln(16)/1.5 \approx 1.848$ (Task B) and $\kappa_{C1}^* = \ln(2)/0.5 \approx 1.386$ (Task C1), while open-loop $G_1$ remains capped at $50\%$ on Task B for all $\kappa \to \infty$.
-- **Regimes 1–5 tables:** Quantitative reproduction of Table 2 in Paper 2 across lookahead, finite-budget harvesting, multi-episode Dirichlet learning, mortal hazard stopping, and unknown downstream tasks.
+- **Regimes 1–5 benchmarks:** Quantitative reproduction of Table 2 in Paper 2 across lookahead, finite-budget harvesting, multi-episode Dirichlet learning, mortal hazard stopping, and unknown downstream tasks.
 
 ---
 

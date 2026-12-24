@@ -1,6 +1,6 @@
 """
-Generate Paper 1, Figure 5 (`pomdp_simulations.pdf` / `.png`) strictly from
-live execution of `verify_controller_equivalence.py` (zero hardcoded numbers).
+Generate Paper 1, Figure 5 (`pomdp_simulations.pdf` / `.png`) from
+`verify_controller_equivalence.py`.
 
 Panels:
   Row 1 (baseline precision kappa = 1.0 across all 6 controllers):
@@ -234,7 +234,7 @@ def main(
     fig.savefig(out_pdf, bbox_inches="tight")
     fig.savefig(out_png, bbox_inches="tight")
     plt.close(fig)
-    print(f"Generated {out_pdf} and {out_png} directly from live verified benchmarks.")
+    print(f"Generated {out_pdf} and {out_png}.")
     return out_pdf, out_png
 
 

@@ -1,18 +1,16 @@
 """
 Paper 1, Tables 2–3 & Diagnostic POMDP Benchmark Suite.
 
-Authentic Stock `pymdp` + Exact Bellman DP + Canonical Policy Tree + Open-Loop G2 +
-Sophisticated Inference Benchmark & Machine-Precision Equivalence Suite.
-
-Environments (all sharing standard factored `(A, B, C, D)` tensors and move cost c_move = 0.10):
+Evaluates `pymdp`, Exact Bellman DP, Canonical Policy Tree, Open-Loop G2, and
+Sophisticated Inference across four shared-tensor POMDP environments (move cost c_move = 0.10):
   (A)  Canonical T-Maze with Cue (zero ambiguity H[P(o|eta)] == 0 everywhere; many-to-one POMDP)
   (B)  T-Maze + 16-State Stochastic Distractor / Noisy TV (zero ambiguity everywhere)
   (C1) Known Dark Pantry (operationally irrelevant state-dependent sensor noise H = ln 2)
   (C2) Uncertain Dark Room with Light Switch (operationally consequential noise H = ln 2 -> 0)
 
-Every controller is executed live (zero hardcoded results), with machine-precision assertions:
+Assertions check:
   - Closed-Loop KL Control (Belief DP) == Canonical Discrete Min-EFE (Policy Tree) to < 1e-12
-  - Vanilla `pymdp` G1 evaluator == stock `pymdp.agent.Agent.infer_policies` to < 1e-5
+  - Vanilla `pymdp` G1 evaluator == `pymdp.agent.Agent.infer_policies` to < 1e-5
   - Preference-precision sweep C -> kappa * C for Sophisticated Inference vs. Vanilla `pymdp` vs. DP
 """
 
@@ -1104,7 +1102,7 @@ def main(output_dir: Path | str | None = None) -> dict[str, Any]:
     results_json.write_text(json.dumps(results, indent=2))
 
     print("=" * 92)
-    print("AUTHENTIC STOCK `pymdp` + EXACT BELLMAN DP + CANONICAL TREE + SOPHISTICATED INFERENCE")
+    print("PYMDP + EXACT BELLMAN DP + CANONICAL TREE + SOPHISTICATED INFERENCE")
     print("=" * 92)
 
     for key, label in [
