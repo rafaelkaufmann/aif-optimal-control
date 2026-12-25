@@ -553,9 +553,9 @@ def evaluate_tmaze_controllers(
 
     res_g2 = rollout_metrics(g2_a0, g2_step1)
 
-    # 6. Sophisticated Inference (Friston et al., 2021):
-    # Recursive closed-loop belief tree evaluating stock `pymdp` G1 at every node!
-    #   G_SI(a0) = G1_step0(a0) + E_{o1 | mu0, a0}[ min_{a1} G1_step1(a1 | mu1(o1)) ]
+    # 6. Closed-Loop Outcome EFE G1 (Sophisticated Inference; Friston et al., 2021):
+    # Recursive closed-loop belief tree evaluating `pymdp` G1 at every node!
+    #   J_G1(a0) = G1_step0(a0) + E_{o1 | mu0, a0}[ min_{a1} G1_step1(a1 | mu1(o1)) ]
     C_0 = [c[:1] for c in env["C"]]
     pol_1_init = enumerate_policies(n_loc, 1, n_factors)
     costs_0_1step = compute_move_costs_from_loc_map(pol_1_init, 0, list(range(n_loc)), c_move)
@@ -592,14 +592,14 @@ def evaluate_tmaze_controllers(
         "dp_tree_max_err": dp_tree_max_err,
         "q_dp": q_dp.tolist(),
         "g_tree": g_tree.tolist(),
-        "G_si": G_si.tolist(),
+        "J_g1_cl": G_si.tolist(),
         "controllers": {
-            "Closed-Loop KL (DP)": res_dp,
-            "Canonical Min-EFE (Tree)": res_tree,
-            "Open-Loop KL (OLFC)": res_ol,
-            "Vanilla pymdp (G1)": res_g1,
-            "State EFE (G2, OL)": res_g2,
-            "Sophisticated Inf. (G_SI)": res_si,
+            "G (Closed-Loop, DP)": res_dp,
+            "G (Closed-Loop, Tree)": res_tree,
+            "G (Open-Loop, OLFC)": res_ol,
+            "G1 (Open-Loop, pymdp)": res_g1,
+            "G2 (Open-Loop)": res_g2,
+            "G1 (Closed-Loop, SI)": res_si,
         },
     }
 
@@ -626,7 +626,7 @@ def evaluate_dark_pantry(
     Exact pushforward sensory preference p_kappa(o) = sum_eta P(o|eta) p_tilde_kappa(eta):
       - ln p_kappa(1) = ln p_kappa(2) = +0.50 * kappa - ln 2   (up to -ln Z)
       - ln p_kappa(3) = 0.0                                   (up to -ln Z)
-    Because Q(eta|o) == p_tilde(eta|o) == delta_eta on every outcome, G1(pushforward) == G2 == G_SI!
+    Because Q(eta|o) == p_tilde(eta|o) == delta_eta on every outcome and T=1, G1(pushforward) == G2 (OL & CL)!
     """
     n_states = 3
     n_actions = 2
@@ -711,12 +711,12 @@ def evaluate_dark_pantry(
         "dp_tree_max_err": dp_tree_max_err,
         "g1_g2_gap": g1_g2_gap,
         "controllers": {
-            "Closed-Loop KL (DP)": score_choice(q_dp),
-            "Canonical Min-EFE (Tree)": score_choice(g_tree),
-            "Open-Loop KL (OLFC)": score_choice(q_ol),
-            "Vanilla pymdp (G1)": score_choice(G1),
-            "State EFE (G2, OL)": score_choice(G2),
-            "Sophisticated Inf. (G_SI)": score_choice(G_si),
+            "G (Closed-Loop, DP)": score_choice(q_dp),
+            "G (Closed-Loop, Tree)": score_choice(g_tree),
+            "G (Open-Loop, OLFC)": score_choice(q_ol),
+            "G1 (Open-Loop, pymdp)": score_choice(G1),
+            "G2 (Open-Loop)": score_choice(G2),
+            "G1 (Closed-Loop, SI)": score_choice(G_si),
         },
     }
 
@@ -972,7 +972,7 @@ def evaluate_dark_room_light_switch(
         G2_2[i] = c_act(int(a0), 0) + c_act(int(a1), int(a0)) + exp_V2 + amb1 + amb2
     res_g2 = rollout_c2(int(pol_2_np[int(np.argmin(G2_2)), 0]), dp_step1)
 
-    # 6. Sophisticated Inference (G_SI with G1)
+    # 6. Closed-Loop Outcome EFE G1 (Sophisticated Inference)
     C_0 = [c[:1] for c in C_jnp]
     costs_0_1 = compute_move_costs_from_loc_map(pol_1, 0, actions, c_move)
     G1_step0 = eval_stock_pymdp_G1(
@@ -1005,14 +1005,14 @@ def evaluate_dark_room_light_switch(
         "dp_tree_max_err": dp_tree_max_err,
         "q_dp": q_dp.tolist(),
         "g_tree": g_tree.tolist(),
-        "G_si": G_si.tolist(),
+        "J_g1_cl": G_si.tolist(),
         "controllers": {
-            "Closed-Loop KL (DP)": res_dp,
-            "Canonical Min-EFE (Tree)": res_tree,
-            "Open-Loop KL (OLFC)": res_ol,
-            "Vanilla pymdp (G1)": res_g1,
-            "State EFE (G2, OL)": res_g2,
-            "Sophisticated Inf. (G_SI)": res_si,
+            "G (Closed-Loop, DP)": res_dp,
+            "G (Closed-Loop, Tree)": res_tree,
+            "G (Open-Loop, OLFC)": res_ol,
+            "G1 (Open-Loop, pymdp)": res_g1,
+            "G2 (Open-Loop)": res_g2,
+            "G1 (Closed-Loop, SI)": res_si,
         },
     }
 
@@ -1024,12 +1024,12 @@ def evaluate_dark_room_light_switch(
 def run_kappa_precision_sweep(kappas: list[float] | None = None) -> list[dict[str, Any]]:
     """Sweep preference precision kappa in C -> kappa * C across Tasks (B) and (C1).
 
-    Tests Friston's claim directly:
-      - Vanilla open-loop `pymdp` (G1) NEVER escapes the Noisy TV on Task (B) for any kappa > 0!
-      - Sophisticated Inference (G_SI) escapes Task (B) strictly above kappa*_B = ln(16)/1.5 ~ 1.848
+    Tests preference-precision scaling directly:
+      - Open-loop `pymdp` (G1, OL) NEVER escapes the Noisy TV on Task (B) for any kappa > 0!
+      - Closed-loop G1 (Sophisticated Inference) escapes Task (B) strictly above kappa*_B = ln(16)/1.5 ~ 1.848
         and enters Task (C1) strictly above kappa*_C1 = ln(2)/0.5 ~ 1.386 — precisely because
-        kappa -> infty suppresses O(1) node-level Shannon IG/ambiguity and converges to DP (kappa * I_V)!
-      - Closed-Loop KL Control (DP) succeeds at 100% across ALL kappa > 0.1/1.5 = 0.067.
+        kappa -> infty suppresses O(1) node-level Shannon IG/ambiguity and converges to closed-loop G (DP)!
+      - Closed-loop canonical G (DP) succeeds at 100% across ALL kappa > 0.1/1.5 = 0.067.
     """
     if kappas is None:
         kappas = [0.5, 1.0, 1.25, 1.5, 1.75, 2.0, 3.0, 5.0, 10.0]
@@ -1040,16 +1040,16 @@ def run_kappa_precision_sweep(kappas: list[float] | None = None) -> list[dict[st
         res_C1 = evaluate_dark_pantry(kappa=k, verify_pymdp=False)
         rows.append({
             "kappa": k,
-            "B_dp_succ": res_B["controllers"]["Closed-Loop KL (DP)"]["success"],
-            "B_dp_a0": res_B["controllers"]["Closed-Loop KL (DP)"]["a0_name"],
-            "B_pymdp_succ": res_B["controllers"]["Vanilla pymdp (G1)"]["success"],
-            "B_pymdp_a0": res_B["controllers"]["Vanilla pymdp (G1)"]["a0_name"],
-            "B_si_succ": res_B["controllers"]["Sophisticated Inf. (G_SI)"]["success"],
-            "B_si_a0": res_B["controllers"]["Sophisticated Inf. (G_SI)"]["a0_name"],
-            "B_si_ret": res_B["controllers"]["Sophisticated Inf. (G_SI)"]["net_return"],
-            "C1_dp_succ": res_C1["controllers"]["Closed-Loop KL (DP)"]["success"],
-            "C1_si_succ": res_C1["controllers"]["Sophisticated Inf. (G_SI)"]["success"],
-            "C1_g2_succ": res_C1["controllers"]["State EFE (G2, OL)"]["success"],
+            "B_dp_succ": res_B["controllers"]["G (Closed-Loop, DP)"]["success"],
+            "B_dp_a0": res_B["controllers"]["G (Closed-Loop, DP)"]["a0_name"],
+            "B_pymdp_succ": res_B["controllers"]["G1 (Open-Loop, pymdp)"]["success"],
+            "B_pymdp_a0": res_B["controllers"]["G1 (Open-Loop, pymdp)"]["a0_name"],
+            "B_si_succ": res_B["controllers"]["G1 (Closed-Loop, SI)"]["success"],
+            "B_si_a0": res_B["controllers"]["G1 (Closed-Loop, SI)"]["a0_name"],
+            "B_si_ret": res_B["controllers"]["G1 (Closed-Loop, SI)"]["net_return"],
+            "C1_dp_succ": res_C1["controllers"]["G (Closed-Loop, DP)"]["success"],
+            "C1_si_succ": res_C1["controllers"]["G1 (Closed-Loop, SI)"]["success"],
+            "C1_g2_succ": res_C1["controllers"]["G2 (Open-Loop)"]["success"],
         })
     return rows
 
@@ -1122,11 +1122,11 @@ def main(output_dir: Path | str | None = None) -> dict[str, Any]:
             print(f"  {name:<28s} | {m['a0_name']:<14s} | {m['success']*100:7.1f}% | {m['net_return']:+10.2f}")
 
     print("\n" + "=" * 92)
-    print("PREFERENCE-PRECISION SWEEP (C -> kappa * C): SOPHISTICATED INFERENCE vs. VANILLA pymdp vs. DP")
-    print(f"  Analytical SI thresholds: kappa*_B = ln(16)/1.5 = {results['thresholds']['kappa_star_B_si']:.3f}, "
+    print("PREFERENCE-PRECISION SWEEP (C -> kappa * C): G (CL) vs. G1 (OL) vs. G1 (CL / SI)")
+    print(f"  Analytical G1 (CL) thresholds: kappa*_B = ln(16)/1.5 = {results['thresholds']['kappa_star_B_si']:.3f}, "
           f"kappa*_C1 = ln(2)/0.5 = {results['thresholds']['kappa_star_C1_si']:.3f}")
     print("=" * 92)
-    print(f"  {'kappa':>6s} | {'B: DP':>11s} | {'B: pymdp G1':>15s} | {'B: Soph. Inf.':>15s} | {'C1: DP':>7s} | {'C1: SI/G1/G2':>12s}")
+    print(f"  {'kappa':>6s} | {'B: G (CL)':>11s} | {'B: G1 (OL)':>15s} | {'B: G1 (CL, SI)':>15s} | {'C1: G':>7s} | {'C1: G1=G2':>12s}")
     print("  " + "-" * 80)
     for r in results["kappa_sweep_table"]:
         print(
